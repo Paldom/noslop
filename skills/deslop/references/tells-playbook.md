@@ -33,7 +33,7 @@
 | burstiness (uniform rhythm) | Merge two short flagged sentences or split a long one so lengths vary; front-load one point. Do not randomize rhythm mechanically — vary it where emphasis genuinely differs. |
 | formatting reflexes | Convert decorative bullets back to prose; drop bold from mid-sentence keywords; remove headings that section a text shorter than ~300 words. Keep genuinely enumerable content as lists. |
 | hedge stacks ("may potentially") | Keep exactly one hedge that reflects real uncertainty; delete the stack. Never delete a lone hedge — see What NOT to flag. |
-| artifacts ("As an AI", `oaicite`, leaked markup) | Delete the artifact, then re-read the sentence and repair any leftover syntax. **Exception — artifacts inside URLs** (`utm_source=chatgpt` query params): leave the URL byte-intact and report it — `deslop-verify` protects URLs as a hard invariant, so editing them fails verification; the user decides link edits. |
+| artifacts ("As an AI, I…", `oaicite`, leaked markup) | Delete the artifact, then re-read the sentence and repair any leftover syntax. A chatbot phrase inside quotation marks is being discussed, not used: leave it. **Exception — artifacts inside URLs** (`utm_source=chatgpt` query params): leave the URL byte-intact and report it — `deslop-verify` protects URLs as a hard invariant, so editing them fails verification; the user decides link edits. |
 | em dash overuse | Only when flagged as part of a cluster: convert some to commas, periods, or parentheses — never all of them. Zero em dashes is itself a tell of machine editing. |
 
 ## What NOT to flag

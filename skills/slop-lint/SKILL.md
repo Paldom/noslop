@@ -65,8 +65,11 @@ heavy-slop), `confidence`, `active_families`, and per-family `value`, `band`,
 and `hits` with line numbers. JSON mode emits the same as `schema: 1` JSON.
 Bands: <25 clean, 25-49 mild, 50-74 slop-cluster, 75+ heavy-slop. A single
 active family caps the score at 24; two cap it at 49 — except leaked chatbot
-artifacts (`oaicite`, "As an AI", `utm_source=chatgpt`...), which force ≥50
-because their false-positive rate is near zero.
+artifacts (`oaicite`, "As an AI language model, I…", `utm_source=chatgpt`...),
+which force ≥50 because their false-positive rate is near zero. A chatbot phrase
+counts only when the text uses it: first person ("my knowledge cutoff", not "the
+model's knowledge cutoff"), and never inside quotation marks, where the text is
+talking about the phrase.
 
 ## Gotchas
 
