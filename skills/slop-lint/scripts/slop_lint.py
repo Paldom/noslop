@@ -129,16 +129,31 @@ NEG_PARALLEL = [
 
 TRICOLON = re.compile(r"\b\w+(?:ly)?, \w+(?:ly)?, and \w+", re.IGNORECASE)
 
-# Chatbot artifacts and leaked interface markup: near-zero false positives.
-ARTIFACTS = [
-    r"\bas an ai(?: language model| assistant)?\b",
+# Chatbot artifacts and leaked interface markup. One hit forces a score of 50,
+# so a pattern belongs here only if it is a confession, not a phrase a writer
+# can use innocently. On 11.8M words of archived web pages (2026-11) the first
+# versions of these fired on product descriptions ("positions X as an AI
+# assistant"), on the plain term "knowledge cutoff", on documentation ("runs
+# SQL to answer your question") and on style guides quoting the phrases. Hence
+# three rules: first person where the phrase is about the speaker, the opening
+# of a sentence for a discourse opener, and no hit inside quotation marks (a
+# quoted phrase is mentioned, not used; see artifact_hits).
+ARTIFACT_PHRASES = [
+    # The model speaking of itself.
+    r"\bas an ai(?: language model| assistant| model| chatbot| system)?"
+    r"(?: (?:developed|trained|created|built|made) by [^,.\n]{1,40})?,? i\b",
+    r"\bas an ai language model\b",
+    r"\bmy (?:knowledge|training)(?: data)? cut-?off\b",
+    r"\bas of my last (?:knowledge )?update\b",
+    # The model speaking to its user.
     r"\bi hope this (?:helps|email finds you well)\b",
     r"\bgreat question!",
-    r"\bi(?:'|’)d be happy to\b",
-    r"\bknowledge cutoff\b",
-    r"\bas of my last (?:knowledge )?update\b",
+    r"\bi(?:'|’)d be happy to "
+    r"(?:help|assist|explain|elaborate|clarify|provide|answer|walk you through)\b",
     r"\blet me know if you(?:'|’)d like\b",
-    r"\bto answer your question\b",
+    r"(?:^[\s>*\-\d.)]*|(?<=[.!?]\s))to answer your question\b",
+]
+ARTIFACT_MARKUP = [
     r"contentReference",
     r"oaicite",
     r"turn\d+(?:search|view|news)\d+",
@@ -147,6 +162,8 @@ ARTIFACTS = [
     r"utm_source=(?:chatgpt|openai)",
     r"\[start_span\]",
 ]
+ARTIFACTS = ARTIFACT_PHRASES + ARTIFACT_MARKUP
+QUOTED = re.compile(r'"[^"\n]{1,400}"|“[^”\n]{1,400}”|«[^»\n]{1,400}»')
 
 HEDGE_STACKS = re.compile(
     r"\b(?:may|might|could|can) (?:potentially|possibly|perhaps|arguably)\b|"
@@ -332,6 +349,22 @@ def find_hits(lines, patterns, flags=re.IGNORECASE):
     return hits
 
 
+def artifact_hits(lines):
+    """Artifact hits per line. A phrase inside quotation marks is skipped: the
+    text is talking about the phrase (a style guide, a quoted chat reply), not
+    saying it. Leaked markup counts wherever it appears."""
+    hits = []
+    for i, ln in enumerate(lines, 1):
+        quoted = [m.span() for m in QUOTED.finditer(ln)]
+        for pat in ARTIFACT_PHRASES:
+            for m in re.finditer(pat, ln, re.IGNORECASE):
+                if any(a <= m.start() and m.end() <= b for a, b in quoted):
+                    continue
+                hits.append({"line": i, "match": m.group(0).strip()[:80]})
+        hits.extend({"line": i, "match": h["match"]} for h in find_hits([ln], ARTIFACT_MARKUP))
+    return hits
+
+
 def era_vocab_hits(lines):
     """Weighted era-vocab occurrences that CO-OCCUR (>=2 distinct era words
     within a 100-word window). Isolated hits contribute 0 (WP:AISIGNS density
@@ -445,7 +478,7 @@ def analyze(text, genre):
     hs_hits = find_hits(lines, [HEDGE_STACKS])
     fam["hedge_stack"] = {"value": round(per_1k(len(hs_hits)), 2), "hits": hs_hits}
 
-    art_hits = find_hits(lines, ARTIFACTS)
+    art_hits = artifact_hits(lines)
     fam["artifacts"] = {"value": len(art_hits), "hits": art_hits}
 
     m = mtld(tokens)
@@ -567,6 +600,35 @@ talked. Some jobs teach patience in ways you didn't ask for.
 """
 
 
+# The artifacts family forces a score of 50 on one hit, so each of these is a
+# contract: a model confessing or addressing its user fires, and the same words
+# used innocently or merely quoted do not.
+ARTIFACT_USES = [
+    "As an AI language model, I don't have personal opinions.",
+    "As an AI, I can't browse the web.",
+    "As an AI assistant developed by Acme, I cannot do that.",
+    "My knowledge cutoff is June 2024, so this may be out of date.",
+    "To answer your question, yes: it scales.",
+    "That works. To answer your question, it depends on load.",
+    "I'd be happy to help with that.",
+    "I hope this helps!",
+    "Let me know if you'd like me to expand any section.",
+    "The launch went well. :contentReference[oaicite:0]{index=0}",
+    "See [the docs](https://example.com/a?utm_source=chatgpt.com).",
+]
+ARTIFACT_NON_USES = [
+    "Neo4j launched Context Engine as an AI knowledge layer.",
+    "Databricks positions Genie Code as an AI coding and data assistant.",
+    "What counts as an AI email writing tool in 2026?",
+    "As an AI researcher, I think the benchmark is flawed.",
+    "All three models have a new knowledge cutoff of August 2025.",
+    "Genie writes and runs SQL to answer your question, and the query runs as you.",
+    "I'd be happy to grab lunch when you are in Vienna.",
+    'Never write "Great question!" or "I hope this helps!" in a reply.',
+    "The reply opened with “As an AI language model, I cannot”, which gave it away.",
+]
+
+
 def selftest():
     slop = analyze(SELFTEST_SLOP, "general")
     human = analyze(SELFTEST_HUMAN, "general")
@@ -588,10 +650,8 @@ def selftest():
                 )
             ),
         ),
-        (
-            "artifact regex fires",
-            bool(re.search(ARTIFACTS[0], "as an AI language model", re.IGNORECASE)),
-        ),
+        *[(f"artifact fires: {text[:44]}", bool(artifact_hits([text]))) for text in ARTIFACT_USES],
+        *[(f"no artifact: {text[:46]}", not artifact_hits([text])) for text in ARTIFACT_NON_USES],
         (
             "recap scaffold fires",
             bool(

@@ -7,6 +7,18 @@ versioning: [SemVer](https://semver.org) on the plugin manifest
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
+### Fixed
+- `slop-lint`: the artifacts family, which forces a score of 50 on one hit, no
+  longer fires on innocent uses of chatbot phrases. "As an AI" counts only in the
+  first person ("As an AI, I…"), not in "launched X as an AI knowledge layer";
+  "knowledge cutoff" only as "my knowledge cutoff"; "to answer your question" only
+  where it opens a sentence; "I'd be happy to" only before a service verb; and a
+  phrase inside quotation marks is a mention, not a use. Measured on 6,000
+  archived web pages: 160 phrase hits before, 20 after. Leaked markup (`oaicite`,
+  `utm_source=chatgpt`, …) is matched as before.
+
 ## [0.2.0] - 2026-08-31
 
 ### Added
